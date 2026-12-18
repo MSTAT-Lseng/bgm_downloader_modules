@@ -1,0 +1,43 @@
+name: "Animoe动漫"
+packageName: "m20.animoe.org"
+versionName: "1.0.0"
+versionCode: 100
+compatibleParserVersion: "^1.0.0"
+description: "新一代高清动漫在线播放站点，可为您提供高清、迅速、无广告打扰的优质观赏体验"
+developer: "过气萌新"
+homepageUrl: "https://animoe.org"
+developerUrl: "https://mstat.top"
+script: "script.js"
+icon: "icon.png"
+
+userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1"
+
+features:
+  search:
+    supportsNativeSearch: true
+    requiresCookieVerification: true
+    function: "parseSearch"
+    request:
+      url: "https://animoe.org/search.html"
+      method: "GET"
+      keywordParam: "wd"
+      encoding: "utf-8"
+      headers:
+        Referer: "https://animoe.org/"
+    cookieVerification:
+      url: "https://animoe.org/search.html?wd=animoe"
+      checkFunction: "verifyCookie"
+
+  episodes:
+    supportsNativeEpisodes: true
+    function: "parseEpisodes"
+    encoding: "utf-8"
+    headers:
+      Referer: "https://animoe.org/"
+
+  video:
+    supportsNativeVideo: true
+    function: "parseVideo"
+    encoding: "utf-8"
+    headers:
+      Referer: "https://animoe.org/"

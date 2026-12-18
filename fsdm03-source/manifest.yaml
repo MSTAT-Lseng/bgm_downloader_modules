@@ -1,0 +1,43 @@
+name: "番薯动漫"
+packageName: "m20.fsdm03.com"
+versionName: "1.0.0"
+versionCode: 100
+compatibleParserVersion: "^1.0.0"
+description: "您追番的最佳归属"
+developer: "过气萌新"
+homepageUrl: "https://www.fsdm03.com"
+developerUrl: "https://mstat.top"
+script: "script.js"
+icon: "icon.png"
+
+userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+features:
+  search:
+    supportsNativeSearch: true
+    requiresCookieVerification: true
+    function: "parseSearch"
+    request:
+      url: "https://www.fsdm03.com/vodsearch/-------------.html"
+      method: "GET"
+      keywordParam: "wd"
+      encoding: "utf-8"
+      headers:
+        Referer: "https://www.fsdm03.com/"
+    cookieVerification:
+      url: "https://www.fsdm03.com/vodsearch/-------------.html?wd=anime"
+      checkFunction: "verifyCookie"
+
+  episodes:
+    supportsNativeEpisodes: true
+    function: "parseEpisodes"
+    encoding: "utf-8"
+    headers:
+      Referer: "https://www.fsdm03.com/"
+
+  video:
+    supportsNativeVideo: true
+    function: "parseVideo"
+    encoding: "utf-8"
+    headers:
+      Referer: "https://www.fsdm03.com/"

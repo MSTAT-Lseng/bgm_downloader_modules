@@ -1,0 +1,37 @@
+name: "动漫巴士"
+packageName: "m20.dmbus.cc"
+versionName: "1.0.0"
+versionCode: 100
+compatibleParserVersion: "^1.0.0"
+description: "最新好看的动漫免费在线观看"
+developer: "过气萌新"
+homepageUrl: "https://dmbus.cc"
+icon: "icon.png"
+developerUrl: "https://mstat.top"
+
+script: "script.js"
+userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1"
+
+features:
+  search:
+    supportsNativeSearch: true
+    requiresCookieVerification: false
+    request:
+      url: "https://dmbus.cc/s----------.html"
+      method: "GET"
+      keywordParam: "wd"
+      encoding: "utf-8"
+      headers:
+        Referer: "https://dmbus.cc/"
+
+  episodes:
+    supportsNativeEpisodes: true
+    encoding: "utf-8"
+    headers:
+      Referer: "https://dmbus.cc/"
+
+  video:
+    supportsNativeVideo: true
+    encoding: "utf-8"
+    headers:
+      Referer: "https://dmbus.cc/"
