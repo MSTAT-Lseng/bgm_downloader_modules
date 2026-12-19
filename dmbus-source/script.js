@@ -16,6 +16,18 @@ function parseSearch(ctx) {
     userAgent: ctx.userAgent
   });
 
+  // Proactively identify failures caused by "search intervals being too short" or "requests being too frequent."
+  // `bgm.failSearch` immediately terminates the script and displays the message directly to the user, without exposing the original exception stack trace.
+  if (ctx.status === 429 || ctx.status === 403) {
+    console.warn("[parseSearch] search request was throttled/blocked, status:", ctx.status);
+    bgm.failSearch("搜索被站点拦截，请稍候再试。");
+  }
+  const pageHead = (ctx.html || "").slice(0, 2000);
+  if (/请不要频繁操作，搜索时间间隔/.test(pageHead)) {
+    console.warn("[parseSearch] page head contains rate-limit notice, treating as search too frequent");
+    bgm.failSearch("搜索过于频繁，请稍等 10 秒重试。");
+  }
+
   const doc = html.parse(ctx.html, ctx.url);
   const items = doc.select(".v_list .item");
   console.log("[parseSearch] selector '.v_list .item' matched item count:", items.length);

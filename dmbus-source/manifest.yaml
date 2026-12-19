@@ -12,10 +12,25 @@ developerUrl: "https://mstat.top"
 script: "script.js"
 userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1"
 
+webView:
+  scripts:
+    - path: "webview/adblock.js"
+      injectionTime: "documentStart"
+      forMainFrameOnly: false
+    - path: "webview/beautify.js"
+      injectionTime: "documentEnd"
+      forMainFrameOnly: false
+
 features:
   search:
     supportsNativeSearch: true
     requiresCookieVerification: false
+    failureMessageFunction: "formatSearchFailure"
+    messages:
+      empty: "没有搜索到相关番剧。"
+      cookieVerification: "需要进行人机验证，请点击前往完成验证后再继续搜索。"
+      cookieVerificationRetry: "验证状态尚未生效，请重试一次。"
+      error: "搜索失败，可能是网络波动或站点限制了搜索频率。请稍候重试。"
     request:
       url: "https://dmbus.cc/s----------.html"
       method: "GET"
