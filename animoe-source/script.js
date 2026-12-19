@@ -17,33 +17,10 @@ function isCaptchaPage(htmlText) {
   return captcha;
 }
 
-// Phase 0: Cookie verification. MacCMS search captcha is bound to the PHPSESSID session;
-// once the user passes verification in the WebView, all search requests in that session work.
-// Note: the site enforces a 3-second interval between search requests, and verificationUrl points
-// to search.html. Probing it with http.get here would consume one search quota and cause the
-// following real search to be rate-limited (returning "search interval is 3 seconds" with no results).
-// So this only performs a local Cookie check: having a PHPSESSID means verified. When it really
-// expires, parseSearch/parseVideo detects the captcha page and calls
-// bgm.invalidateCookiesAndRequireVerification to run WebView verification again.
-function verifyCookie(ctx) {
-  console.info("verifyCookie: starting local Cookie check", {
-    hasCookies: !!ctx.cookies,
-    hasPHPSESSIDInJar: !!(ctx.cookies && ctx.cookies.PHPSESSID),
-    hasCookieHeader: !!ctx.cookieHeader,
-    verificationUrl: ctx.verificationUrl
-  });
-  // Only log whether the Cookie exists; never print the session credential itself
-  if (ctx.cookies && ctx.cookies.PHPSESSID) {
-    console.info("verifyCookie: PHPSESSID found in cookie jar, treating as verified");
-    return true;
-  }
-  if (ctx.cookieHeader && /PHPSESSID=/.test(ctx.cookieHeader)) {
-    console.info("verifyCookie: PHPSESSID found in cookieHeader, treating as verified");
-    return true;
-  }
-  console.warn("verifyCookie: no PHPSESSID found, WebView captcha verification required");
-  return false;
-}
+// Cookie validity is checked inline inside each parse function (per the source module guide):
+// a local cookies.get("PHPSESSID") check plus ctx.status / captcha-page detection is enough.
+// Never probe the verification URL with http.get — the site enforces a 3-second interval between
+// searches, and verificationUrl points at search.html, so probing would consume a search quota.
 
 // Phase 1: search. Result cards are div.module-card-item; title links point to /info/{id}.html
 function parseSearch(ctx) {
@@ -53,8 +30,8 @@ function parseSearch(ctx) {
     status: ctx.status,
     htmlLength: ctx.html ? ctx.html.length : 0
   });
-  if (ctx.status === 403 || isCaptchaPage(ctx.html)) {
-    console.warn("parseSearch: search blocked (403 or captcha page), invalidating cookies and requesting re-verification", {
+  if (!cookies.get("PHPSESSID") || ctx.status === 403 || isCaptchaPage(ctx.html)) {
+    console.warn("parseSearch: PHPSESSID missing or search blocked (403/captcha), requesting WebView verification", {
       status: ctx.status
     });
     bgm.invalidateCookiesAndRequireVerification("Animoe search captcha has expired, please verify again");
@@ -99,8 +76,9 @@ function parseEpisodes(ctx) {
     url: ctx.url,
     htmlLength: ctx.html ? ctx.html.length : 0
   });
-  if (isCaptchaPage(ctx.html)) {
-    console.warn("parseEpisodes: page blocked by captcha");
+  if (!cookies.get("PHPSESSID") || isCaptchaPage(ctx.html)) {
+    console.warn("parseEpisodes: PHPSESSID missing or page blocked by captcha, requesting WebView verification");
+    bgm.invalidateCookiesAndRequireVerification("Animoe access verification has expired, please verify again");
   }
   const doc = html.parse(ctx.html, ctx.url);
 
@@ -152,6 +130,19 @@ function parseEpisodes(ctx) {
   }
   console.info("parseEpisodes: done (flat fallback)", { episodeCount: flat.length });
   return flat;
+}
+
+// Build the response headers handed back to the player.
+// groupvideo.photo.qq.com serves the stream only when no Referer is sent, so drop it for that host.
+function buildResultHeaders(playUrl, referer, userAgent) {
+  var headers = { "User-Agent": userAgent };
+  var hostMatch = String(playUrl).match(/^https?:\/\/([^\/:?#]+)/i);
+  var host = hostMatch ? hostMatch[1] : "";
+  if (host.indexOf("groupvideo.photo.qq.com") === -1) {
+    headers.Referer = referer;
+  }
+  console.debug("buildResultHeaders: host", host, "hasReferer", !!headers.Referer);
+  return headers;
 }
 
 // Extract the var player_aaaa = {...} JSON object from script text (brace matching, avoiding nested vod_data interference)
@@ -215,8 +206,8 @@ function parseVideo(ctx) {
     htmlLength: ctx.html ? ctx.html.length : 0,
     userAgent: ctx.userAgent
   });
-  if (isCaptchaPage(ctx.html)) {
-    console.warn("parseVideo: access blocked by captcha, invalidating cookies and requesting re-verification");
+  if (!cookies.get("PHPSESSID") || isCaptchaPage(ctx.html)) {
+    console.warn("parseVideo: PHPSESSID missing or access blocked by captcha, requesting WebView verification");
     bgm.invalidateCookiesAndRequireVerification("Animoe access verification has expired, please verify again");
   }
   let data = null;
@@ -248,10 +239,7 @@ function parseVideo(ctx) {
   });
   const result = {
     url: playUrl,
-    headers: {
-      Referer: ctx.url,
-      "User-Agent": ctx.userAgent
-    }
+    headers: buildResultHeaders(playUrl, ctx.url, ctx.userAgent)
   };
   console.debug("parseVideo: result", result);
   return result;

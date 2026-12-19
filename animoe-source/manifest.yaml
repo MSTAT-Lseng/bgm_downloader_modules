@@ -26,7 +26,6 @@ features:
         Referer: "https://animoe.org/"
     cookieVerification:
       url: "https://animoe.org/search.html?wd=animoe"
-      checkFunction: "verifyCookie"
 
   episodes:
     supportsNativeEpisodes: true

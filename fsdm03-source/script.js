@@ -12,6 +12,9 @@ var SALT = "3G7Fh9Dp6R2QsE8w";
 // ---------------------------------------------------------------------------
 // Cookie verification
 // ---------------------------------------------------------------------------
+// Cookie validity is checked inline inside each parse function (per the source module guide):
+// a local cookies.get("_ok5_") check plus WAF guard-page detection is enough. There is no separate
+// checkFunction entry point — the webView-based verification stores cookies into the shared jar.
 function isGuardPage(htmlText) {
   var h = htmlText || "";
   return h.indexOf("/_guard/html.js") !== -1 ||
@@ -20,23 +23,6 @@ function isGuardPage(htmlText) {
          h.indexOf("mac_verify") !== -1 ||
          h.indexOf("input[name='verify']") !== -1 ||
          (h.length < 200 && h.indexOf("<script") !== -1 && h.indexOf("</script>") !== -1);
-}
-
-function verifyCookie(ctx) {
-  console.info("verifyCookie: check", {
-    hasCookies: !!ctx.cookies,
-    hasOk5: !!(ctx.cookies && ctx.cookies._ok5_),
-    hasPhpSession: !!(ctx.cookies && ctx.cookies.PHPSESSID),
-    verificationUrl: ctx.verificationUrl
-  });
-  var ok5 = ctx.cookies && ctx.cookies._ok5_;
-  var header = ctx.cookieHeader || "";
-  if (ok5 || header.indexOf("_ok5_=") !== -1) {
-    return true;
-  }
-  // No WAF cookie yet: let the WebView run the JS guard challenge and store it.
-  console.warn("verifyCookie: _ok5_ missing, Web verification required");
-  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -49,8 +35,8 @@ function parseSearch(ctx) {
     status: ctx.status,
     htmlLength: ctx.html ? ctx.html.length : 0
   });
-  if (ctx.status === 403 || isGuardPage(ctx.html)) {
-    console.warn("parseSearch: WAF guard page detected");
+  if (!cookies.get("_ok5_") || ctx.status === 403 || isGuardPage(ctx.html)) {
+    console.warn("parseSearch: _ok5_ missing or WAF guard page detected, requesting WebView verification");
     bgm.invalidateCookiesAndRequireVerification("番薯动漫验证已过期，请重新验证");
   }
   var doc = html.parse(ctx.html, ctx.url);
@@ -75,7 +61,7 @@ function parseSearch(ctx) {
 // ---------------------------------------------------------------------------
 function parseEpisodes(ctx) {
   console.info("parseEpisodes: start", { url: ctx.url, htmlLength: ctx.html ? ctx.html.length : 0 });
-  if (isGuardPage(ctx.html)) {
+  if (!cookies.get("_ok5_") || isGuardPage(ctx.html)) {
     bgm.invalidateCookiesAndRequireVerification("番薯动漫验证已过期，请重新验证");
   }
   var doc = html.parse(ctx.html, ctx.url);
@@ -337,9 +323,22 @@ function decodePlayerConfig(playerHtml) {
 // ---------------------------------------------------------------------------
 // Phase 3: play URL
 // ---------------------------------------------------------------------------
+// Build the response headers handed back to the player.
+// groupvideo.photo.qq.com serves the stream only when no Referer is sent, so drop it for that host.
+function buildResultHeaders(playUrl, referer, userAgent) {
+  var headers = { "User-Agent": userAgent };
+  var hostMatch = String(playUrl).match(/^https?:\/\/([^\/:?#]+)/i);
+  var host = hostMatch ? hostMatch[1] : "";
+  if (host.indexOf("groupvideo.photo.qq.com") === -1) {
+    headers.Referer = referer;
+  }
+  console.debug("buildResultHeaders: host", host, "hasReferer", !!headers.Referer);
+  return headers;
+}
+
 function parseVideo(ctx) {
   console.info("parseVideo: start", { url: ctx.url, htmlLength: ctx.html ? ctx.html.length : 0 });
-  if (isGuardPage(ctx.html)) {
+  if (!cookies.get("_ok5_") || isGuardPage(ctx.html)) {
     bgm.invalidateCookiesAndRequireVerification("番薯动漫验证已过期，请重新验证");
   }
   var data = null;
@@ -363,7 +362,7 @@ function parseVideo(ctx) {
     console.info("parseVideo: direct stream URL", { from: from });
     return {
       url: token,
-      headers: { Referer: ctx.url, "User-Agent": ctx.userAgent }
+      headers: buildResultHeaders(token, ctx.url, ctx.userAgent)
     };
   }
   if (token.indexOf("fsyun_") !== 0) {
@@ -404,7 +403,7 @@ function parseVideo(ctx) {
     console.info("parseVideo: decrypted stream URL", { from: from, host: hosts[h], url: stream });
     return {
       url: stream,
-      headers: { Referer: ctx.url, "User-Agent": ctx.userAgent }
+      headers: buildResultHeaders(stream, ctx.url, ctx.userAgent)
     };
   }
 

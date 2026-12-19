@@ -26,7 +26,6 @@ features:
         Referer: "https://www.fsdm03.com/"
     cookieVerification:
       url: "https://www.fsdm03.com/vodsearch/-------------.html?wd=anime"
-      checkFunction: "verifyCookie"
 
   episodes:
     supportsNativeEpisodes: true

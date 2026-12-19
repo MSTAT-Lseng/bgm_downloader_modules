@@ -147,6 +147,19 @@ function parseEpisodes(ctx) {
   return flat;
 }
 
+// Build the response headers handed back to the player.
+// groupvideo.photo.qq.com serves the stream only when no Referer is sent, so drop it for that host.
+function buildResultHeaders(playUrl, referer, userAgent) {
+  var headers = { "User-Agent": userAgent };
+  var hostMatch = String(playUrl).match(/^https?:\/\/([^\/:?#]+)/i);
+  var host = hostMatch ? hostMatch[1] : "";
+  if (host.indexOf("groupvideo.photo.qq.com") === -1) {
+    headers.Referer = referer;
+  }
+  console.debug("[buildResultHeaders] host:", host, ", hasReferer:", !!headers.Referer);
+  return headers;
+}
+
 function parseVideo(ctx) {
   console.info("[parseVideo] ===== direct video link parsing started =====");
   console.debug("[parseVideo] context:", {
@@ -288,15 +301,10 @@ function parseVideo(ctx) {
 
   console.info("[parseVideo] ===== direct video link parsing successful =====");
   console.info("[parseVideo] final direct link:", playUrl);
-  console.debug("[parseVideo] return headers:", {
-    Referer: playerResp.url || src,
-    "User-Agent": ctx.userAgent
-  });
+  var resultHeaders = buildResultHeaders(playUrl, playerResp.url || src, ctx.userAgent);
+  console.debug("[parseVideo] return headers:", resultHeaders);
   return {
     url: playUrl,
-    headers: {
-      Referer: playerResp.url || src,
-      "User-Agent": ctx.userAgent
-    }
+    headers: resultHeaders
   };
 }
