@@ -34,7 +34,18 @@ function parseSearch(ctx) {
     console.warn("parseSearch: PHPSESSID missing or search blocked (403/captcha), requesting WebView verification", {
       status: ctx.status
     });
-    bgm.invalidateCookiesAndRequireVerification("Animoe search captcha has expired, please verify again");
+    bgm.invalidateCookiesAndRequireVerification("Animoe 验证已过期，请重新验证");
+  }
+  // Rate limiting: the site replies with HTTP 200 and a "系统提示-网站请不要频繁操作，搜索时间间隔为3秒前......" page.
+  // bgm.failSearch terminates the script and shows the message directly to the user, without a raw exception stack.
+  if (ctx.status === 429) {
+    console.warn("parseSearch: search request throttled (429)");
+    bgm.failSearch("搜索被站点拦截，请稍候再试。");
+  }
+  const pageHead = (ctx.html || "").slice(0, 2000);
+  if (/请不要频繁操作，搜索时间间隔/.test(pageHead)) {
+    console.warn("parseSearch: search-too-frequent page detected");
+    bgm.failSearch("搜索过于频繁，请稍等 3 秒重试。");
   }
   const doc = html.parse(ctx.html, ctx.url);
   const cards = doc.select(".module-card-item");
@@ -78,7 +89,7 @@ function parseEpisodes(ctx) {
   });
   if (!cookies.get("PHPSESSID") || isCaptchaPage(ctx.html)) {
     console.warn("parseEpisodes: PHPSESSID missing or page blocked by captcha, requesting WebView verification");
-    bgm.invalidateCookiesAndRequireVerification("Animoe access verification has expired, please verify again");
+    bgm.invalidateCookiesAndRequireVerification("Animoe 验证已过期，请重新验证");
   }
   const doc = html.parse(ctx.html, ctx.url);
 
@@ -108,7 +119,7 @@ function parseEpisodes(ctx) {
       console.warn("parseEpisodes: line", i, "has no episodes, skipping");
       continue;
     }
-    const lineName = tabNames[i] || ("Line " + (i + 1));
+    const lineName = tabNames[i] || ("线路 " + (i + 1));
     lines.push({ name: lineName, episodes: episodes });
     console.debug("parseEpisodes: line", i, { name: lineName, episodeCount: episodes.length });
   }
@@ -208,7 +219,7 @@ function parseVideo(ctx) {
   });
   if (!cookies.get("PHPSESSID") || isCaptchaPage(ctx.html)) {
     console.warn("parseVideo: PHPSESSID missing or access blocked by captcha, requesting WebView verification");
-    bgm.invalidateCookiesAndRequireVerification("Animoe access verification has expired, please verify again");
+    bgm.invalidateCookiesAndRequireVerification("Animoe 验证已过期，请重新验证");
   }
   let data = null;
   const doc = html.parse(ctx.html, ctx.url);
@@ -227,7 +238,7 @@ function parseVideo(ctx) {
       hasData: !!data,
       url: ctx.url
     });
-    throw new Error("Failed to extract player URL (player_aaaa)");
+    throw new Error("无法解析播放器地址 (player_aaaa)");
   }
 
   const playUrl = String(data.url);

@@ -114,7 +114,7 @@ function parseEpisodes(ctx) {
       console.warn("[parseEpisodes] line #" + (i + 1) + " has no valid episodes, skipping this line");
       continue;
     }
-    const lineName = tabNames[i] || ("Line " + (i + 1));
+    const lineName = tabNames[i] || ("线路 " + (i + 1));
     lines.push({ name: lineName, episodes: episodes });
     console.log("[parseEpisodes] line parse result:", {
       name: lineName,
@@ -176,7 +176,7 @@ function parseVideo(ctx) {
   const iframe = doc.selectFirst("iframe[name='tv']") || doc.selectFirst("iframe[src]");
   if (!iframe) {
     console.error("[parseVideo] player iframe not found (neither iframe[name='tv'] nor iframe[src] matched)");
-    throw new Error("Player iframe not found");
+    throw new Error("未找到播放器 iframe");
   }
   let src = iframe.absUrl("src");
   if (!src) {
@@ -185,7 +185,7 @@ function parseVideo(ctx) {
   }
   if (!src) {
     console.error("[parseVideo] player URL resolution is empty, iframe HTML:", iframe.outerHtml().slice(0, 300));
-    throw new Error("Player URL is empty");
+    throw new Error("播放器地址为空");
   }
   console.info("[parseVideo] player iframe URL:", src);
 
@@ -204,7 +204,7 @@ function parseVideo(ctx) {
   });
   if (!playerResp || !playerResp.body) {
     console.error("[parseVideo] player page request failed or no response body");
-    throw new Error("Player page request failed");
+    throw new Error("播放器页面请求失败");
   }
 
   let boot = null;
@@ -244,7 +244,7 @@ function parseVideo(ctx) {
   }
   if (!boot || !boot.url || !boot.key) {
     console.error("[parseVideo] bootstrap missing url or key, cannot continue. boot:", boot);
-    throw new Error("Failed to extract player bootstrap parameters");
+    throw new Error("无法解析播放器初始化参数");
   }
   console.debug("[parseVideo] bootstrap key parameters:", {
     url: boot.url,
@@ -275,7 +275,7 @@ function parseVideo(ctx) {
   });
   if (!resp || !resp.ok) {
     console.error("[parseVideo] parse API request failed (non-2xx or no response)");
-    throw new Error("Parse API request failed");
+    throw new Error("解析接口请求失败");
   }
 
   const data = resp.json();
@@ -288,7 +288,7 @@ function parseVideo(ctx) {
   if (!data || data.code !== 200 || !data.url) {
     console.error("[parseVideo] parse API did not return a valid URL. code:", data ? data.code : undefined,
       "msg:", data ? data.msg : undefined, "full response:", resp.body.slice(0, 1000));
-    throw new Error("Parse API did not return a valid URL: " + (data && data.msg ? data.msg : ""));
+    throw new Error("解析接口未返回有效播放地址：" + (data && data.msg ? data.msg : ""));
   }
 
   // The direct link may be http; upgrading to https is safer (consistent with player behavior)

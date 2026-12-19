@@ -39,6 +39,17 @@ function parseSearch(ctx) {
     console.warn("parseSearch: _ok5_ missing or WAF guard page detected, requesting WebView verification");
     bgm.invalidateCookiesAndRequireVerification("番薯动漫验证已过期，请重新验证");
   }
+  // Rate limiting: The site returns an HTTP 200 response containing a page titled "System Notification – Please avoid frequent actions; a 3-second interval is required between searches..."
+  // bgm.failSearch immediately halts the script and displays this notification directly to the user, without exposing the original exception stack trace.
+  if (ctx.status === 429) {
+    console.warn("parseSearch: 搜索请求被限流 (429)");
+    bgm.failSearch("搜索被站点拦截，请稍候再试。");
+  }
+  var pageHead = (ctx.html || "").slice(0, 2000);
+  if (/请不要频繁操作，搜索时间间隔/.test(pageHead)) {
+    console.warn("parseSearch: 检测到搜索过于频繁提示页");
+    bgm.failSearch("搜索过于频繁，请稍等 3 秒重试。");
+  }
   var doc = html.parse(ctx.html, ctx.url);
   var cards = doc.select("div.module-card-item");
   var results = [];

@@ -25,7 +25,6 @@ features:
   search:
     supportsNativeSearch: true
     requiresCookieVerification: false
-    failureMessageFunction: "formatSearchFailure"
     messages:
       empty: "没有搜索到相关番剧。"
       cookieVerification: "需要进行人机验证，请点击前往完成验证后再继续搜索。"
