@@ -1,0 +1,55 @@
+name: "次元城动画"
+packageName: "m20.cycani.org"
+versionName: "1.0.0"
+versionCode: 100
+compatibleParserVersion: "^1.0.0"
+description: "在这里，探索全新追番体验。仅支持中国大陆 IP 访问。"
+developer: "过气萌新"
+developerUrl: "https://mstat.top"
+homepageUrl: "https://www.cycani.org"
+icon: "icon.png"
+script: "script.js"
+
+# Using a desktop Chrome user agent (UA): The site blocks Android devices from accessing the web version; on iOS, prompts are automatically dismissed by a WebView script.
+userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+webView:
+  scripts:
+    - path: "webview/adblock.js"
+      injectionTime: "documentStart"
+      forMainFrameOnly: false
+    - path: "webview/beautify.js"
+      injectionTime: "documentEnd"
+      forMainFrameOnly: false
+
+features:
+  search:
+    supportsNativeSearch: true
+    requiresCookieVerification: false
+    function: "parseSearch"
+    messages:
+      empty: "没有找到相关番剧，请尝试更短的关键词。"
+      error: "搜索失败，站点可能限制了访问或当前 IP 不在中国大陆。请稍后重试。"
+    request:
+      url: "https://www.cycani.org/api/videos/search"
+      method: "GET"
+      keywordParam: "q"
+      extraParams:
+        page: "1"
+        page_size: "24"
+      encoding: "utf-8"
+      headers:
+        Accept: "application/json"
+        X-App-Name: "cyc_web"
+        X-App-Version: "cycweb"
+        X-Time-Zone: "Asia/Shanghai"
+        Referer: "https://www.cycani.org/"
+
+  episodes:
+    supportsNativeEpisodes: true
+    function: "parseEpisodes"
+    encoding: "utf-8"
+    skipInitialFetch: true
+
+# Without configuring features.video:play-url, the interface requires login credentials (token stored in the webpage's localStorage).
+# (cannot be read by native scripts), so upon clicking an episode, the app reverts to the built-in WebView to load the playback page for viewing.
