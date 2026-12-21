@@ -1,0 +1,66 @@
+name: "稀饭动漫"
+packageName: "m20.xifanacg.com"
+versionName: "1.0.0"
+versionCode: 100
+compatibleParserVersion: "^1.0.0"
+description: "最佳体验，尽在稀饭动漫"
+developer: "过气萌新"
+developerUrl: "https://mstat.top"
+homepageUrl: "https://next.xifanacg.com"
+updateUrl: "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/update-check/xifanacg/update.yaml"
+script: "script.js"
+icon: "icon.png"
+
+userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+# Ad-blocking script: Blocks site-native OpenPanel analytics/session-replay scripts and ad slots.
+# beautify.js is responsible for cleaning up ad containers and "download app" floating buttons, as well as optimizing the layout for mobile devices.
+webView:
+  scripts:
+    - path: "webview/adblock.js"
+      injectionTime: "documentStart"
+      forMainFrameOnly: false
+    - path: "webview/beautify.js"
+      injectionTime: "documentEnd"
+      forMainFrameOnly: false
+
+features:
+  search:
+    supportsNativeSearch: true
+    requiresCookieVerification: false
+    # The site search interface uses Supabase RPC (POST + JSON), with requests initiated by `script.js`.
+    skipInitialFetch: true
+    function: "parseSearch"
+    messages:
+      empty: "没有找到相关番剧，请尝试更短的关键词或使用片名拼音。"
+      error: "搜索失败，站点接口暂时不可用，请稍后重试。"
+    request:
+      url: "https://api.xifanacg.com/rest/v1/rpc/search_animes"
+      method: "POST"
+      keywordParam: "search_term"
+      bodyEncoding: "json"
+      bodyTemplate: '{"search_term":"{keyword}","page_number":1,"items_per_page":24,"sort_by":"created_at","sort_order":"desc"}'
+      encoding: "utf-8"
+      headers:
+        apikey: "sb_publishable_OBIVAWACIX6lPXrO98_z24_HcsmalkA"
+        authorization: "Bearer sb_publishable_OBIVAWACIX6lPXrO98_z24_HcsmalkA"
+        content-profile: "public"
+        Referer: "https://next.xifanacg.com/"
+
+  episodes:
+    supportsNativeEpisodes: true
+    function: "parseEpisodes"
+    # The episode list is also retrieved via RPC (`get_anime_detail`), eliminating the need to scrape the HTML of the details page.
+    skipInitialFetch: true
+    encoding: "utf-8"
+    headers:
+      Referer: "https://next.xifanacg.com/"
+
+  video:
+    supportsNativeVideo: true
+    function: "parseVideo"
+    # The playback URL is issued by the `issue-web-playback` Edge Function, eliminating the need to scrape the playback page.
+    skipInitialFetch: true
+    encoding: "utf-8"
+    headers:
+      Referer: "https://next.xifanacg.com/"
