@@ -1,3 +1,5 @@
 *.zip
 SIGNATURE
 SOURCE_MODULE_DEVELOPER_GUIDE*.md
+
+server/

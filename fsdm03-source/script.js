@@ -335,12 +335,12 @@ function decodePlayerConfig(playerHtml) {
 // Phase 3: play URL
 // ---------------------------------------------------------------------------
 // Build the response headers handed back to the player.
-// groupvideo.photo.qq.com serves the stream only when no Referer is sent, so drop it for that host.
+// groupvideo.photo.qq.com and douyinvod.com serve the stream only when no Referer is sent, so drop it for those hosts.
 function buildResultHeaders(playUrl, referer, userAgent) {
   var headers = { "User-Agent": userAgent };
   var hostMatch = String(playUrl).match(/^https?:\/\/([^\/:?#]+)/i);
-  var host = hostMatch ? hostMatch[1] : "";
-  if (host.indexOf("groupvideo.photo.qq.com") === -1) {
+  var host = hostMatch ? hostMatch[1].toLowerCase() : "";
+  if (host.indexOf("groupvideo.photo.qq.com") === -1 && host.indexOf("douyinvod.com") === -1) {
     headers.Referer = referer;
   }
   console.debug("buildResultHeaders: host", host, "hasReferer", !!headers.Referer);
