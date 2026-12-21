@@ -1,7 +1,8 @@
 packageName: "m20.sbdl.cc"
 versionName: "1.0.0"
 versionCode: 100
-downloadUrl: ""
+downloadUrl: "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v1.0.0/dalv-source.zip"
 compatibleParserVersion: "^1.0.0"
+sha256: "38ef86395ef1bd4859cb783180e0f46acf047485f11b576749504b83c9b8dcee"
 changelog: |-
   - 首个发布版本

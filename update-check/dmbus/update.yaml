@@ -1,7 +1,8 @@
 packageName: "m20.dmbus.cc"
 versionName: "1.0.0"
 versionCode: 100
-downloadUrl: ""
+downloadUrl: "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v1.0.0/dmbus-source.zip"
 compatibleParserVersion: "^1.0.0"
+sha256: "d5f3bd223536905c5efd9be970a6e116fffb5b1e758d8152d2c55301c61c7595"
 changelog: |-
   - 首个发布版本
