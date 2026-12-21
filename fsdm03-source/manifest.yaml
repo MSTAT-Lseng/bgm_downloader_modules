@@ -7,6 +7,7 @@ description: "您追番的最佳归属"
 developer: "过气萌新"
 homepageUrl: "https://www.fsdm03.com"
 developerUrl: "https://mstat.top"
+updateUrl: "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/update-check/fsdm03/update.yaml"
 script: "script.js"
 icon: "icon.png"
 

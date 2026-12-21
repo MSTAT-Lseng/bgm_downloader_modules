@@ -7,6 +7,7 @@ description: "大千视界"
 developer: "过气萌新"
 homepageUrl: "https://www.sbdl.cc"
 developerUrl: "https://mstat.top"
+updateUrl: "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/update-check/dalv/update.yaml"
 icon: "icon.png"
 script: "script.js"
 

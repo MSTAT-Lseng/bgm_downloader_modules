@@ -7,6 +7,7 @@ description: "新一代高清动漫在线播放站点，可为您提供高清、
 developer: "过气萌新"
 homepageUrl: "https://animoe.org"
 developerUrl: "https://mstat.top"
+updateUrl: "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/update-check/animoe/update.yaml"
 script: "script.js"
 icon: "icon.png"
 

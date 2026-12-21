@@ -8,6 +8,7 @@ developer: "过气萌新"
 homepageUrl: "https://dmbus.cc"
 icon: "icon.png"
 developerUrl: "https://mstat.top"
+updateUrl: "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/update-check/dmbus/update.yaml"
 
 script: "script.js"
 userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1"
