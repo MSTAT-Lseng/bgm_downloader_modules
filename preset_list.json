@@ -1,0 +1,66 @@
+{
+    "stable": [
+        {
+            "name": "动漫巴士",
+            "package": "m20.dmbus.cc",
+            "versionName": "1.0.0",
+            "versionCode": 100,
+            "compatible": "^1.0.0",
+            "description": "最新好看的动漫免费在线观看",
+            "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/dmbus-source/icon.png",
+            "download": "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v${versionName}/dmbus-source.zip"
+        },
+        {
+            "name": "番薯动漫",
+            "package": "m20.fsdm03.com",
+            "versionName": "1.0.0",
+            "versionCode": 100,
+            "compatible": "^1.0.0",
+            "description": "您追番的最佳归属",
+            "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/fsdm03-source/icon.png",
+            "download": "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v${versionName}/fsdm03-source.zip"
+        },
+        {
+            "name": "稀饭动漫",
+            "package": "m20.xifanacg.com",
+            "versionName": "1.0.0",
+            "versionCode": 100,
+            "compatible": "^1.0.0",
+            "description": "最佳体验，尽在稀饭动漫",
+            "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/xifanacg-source/icon.png",
+            "download": "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v${versionName}/xifanacg-source.zip"
+        },
+        {
+            "name": "次元城动画",
+            "package": "m20.cycani.org",
+            "versionName": "1.0.0",
+            "versionCode": 100,
+            "compatible": "^1.0.0",
+            "description": "在这里，探索全新追番体验。仅支持中国大陆 IP 访问。",
+            "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/cycani-source/icon.png",
+            "download": "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v${versionName}/cycani-source.zip"
+        },
+        {
+            "name": "打驴动漫",
+            "package": "m20.sbdl.cc",
+            "versionName": "1.0.0",
+            "versionCode": 100,
+            "compatible": "^1.0.0",
+            "description": "大千视界",
+            "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/dalv-source/icon.png",
+            "download": "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v${versionName}/dalv-source.zip"
+        }
+    ],
+    "beta": [
+        {
+            "name": "Animoe动漫",
+            "package": "m20.animoe.org",
+            "versionName": "1.0.0",
+            "versionCode": 100,
+            "compatible": "^1.0.0",
+            "description": "新一代高清动漫在线播放站点，可为您提供高清、迅速、无广告打扰的优质观赏体验【源站可能无人维护更新】",
+            "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/animoe-source/icon.png",
+            "download": "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v${versionName}/animoe-source.zip"
+        }
+    ]
+}
