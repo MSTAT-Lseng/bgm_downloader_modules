@@ -3,5 +3,6 @@ versionName: "1.0.0"
 versionCode: 100
 downloadUrl: "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v1.0.0/girigirilove-source.zip"
 compatibleParserVersion: "^1.0.0"
+sha256: "b6a3b1583e47a67ba5ade03bfd85abe46f57d29a5f320f6ce658772b9cbe16b4"
 changelog: |-
   - 首个发布版本
