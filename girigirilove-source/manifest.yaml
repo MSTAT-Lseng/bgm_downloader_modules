@@ -1,0 +1,56 @@
+name: "girigirilove"
+packageName: "m20.girigirilove.com"
+versionName: "1.0.0"
+versionCode: 100
+compatibleParserVersion: "^1.0.0"
+description: "ギリギリ爱 · GiriGiri，新番旧番一站看全"
+developer: "过气萌新"
+homepageUrl: "https://ani.girigirilove.com"
+developerUrl: "https://mstat.top"
+updateUrl: "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/update-check/girigirilove/update.yaml"
+icon: "icon.png"
+script: "script.js"
+
+userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1"
+
+features:
+  search:
+    supportsNativeSearch: true
+    requiresCookieVerification: false
+    function: "parseSearch"
+    messages:
+      empty: "没有找到相关番剧，请尝试更短的关键词。"
+      error: "搜索失败，站点接口暂时不可用，请稍后重试。"
+    # The search interface is a JSON API (GET /api.php/Vod/get_list), with requests constructed by `script.js`.
+    skipInitialFetch: true
+    request:
+      url: "https://m3u8.girigirilove.com/api.php/Vod/get_list"
+      method: "GET"
+      keywordParam: "vod_name"
+      extraParams:
+        offset: "0"
+        limit: "24"
+      encoding: "utf-8"
+      headers:
+        Accept: "application/json"
+        Referer: "https://ani.girigirilove.com/"
+
+  episodes:
+    supportsNativeEpisodes: true
+    function: "parseEpisodes"
+    # The list of episodes is also retrieved via a JSON API (GET /api.php/Vod/get_detail), eliminating the need to scrape the HTML of the details page.
+    skipInitialFetch: true
+    encoding: "utf-8"
+    headers:
+      Accept: "application/json"
+      Referer: "https://ani.girigirilove.com/"
+
+  video:
+    supportsNativeVideo: true
+    function: "parseVideo"
+    # The playback URL (mp4/m3u8) is provided directly by the details API, eliminating the need to scrape the playback page.
+    skipInitialFetch: true
+    encoding: "utf-8"
+    headers:
+      Accept: "application/json"
+      Referer: "https://ani.girigirilove.com/"

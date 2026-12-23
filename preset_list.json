@@ -49,6 +49,16 @@
             "description": "大千视界",
             "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/dalv-source/icon.png",
             "download": "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v${versionName}/dalv-source.zip"
+        },
+        {
+            "name": "girigirilove",
+            "package": "m20.girigirilove.com",
+            "versionName": "1.0.0",
+            "versionCode": 100,
+            "compatible": "^1.0.0",
+            "description": "ギリギリ爱 · GiriGiri，新番旧番一站看全",
+            "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/girigirilove-source/icon.png",
+            "download": "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v${versionName}/girigirilove-source.zip"
         }
     ],
     "beta": [
