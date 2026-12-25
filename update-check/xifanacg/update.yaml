@@ -1,6 +1,6 @@
 packageName: "m20.xifanacg.com"
-versionName: "1.0.0"
-versionCode: 100
+versionName: "1.0.1"
+versionCode: 101
 downloadUrl: "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v1.0.1/xifanacg-source.zip"
 compatibleParserVersion: "^1.0.0"
 sha256: "edfb1c72a5d126a9fb228c06c4723a31c0a83bb8ef61b845935425dd2f0824f0"
