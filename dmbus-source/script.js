@@ -6,6 +6,9 @@
 // console.log/debug -> v level, console.info -> i level, console.warn -> w level, console.error -> e level.
 // View them at Settings -> View Logs -> Module BgmSourceParser -> search for com.dmbus.source.
 
+const IS_FLUTTER = env.runtime === "flutter";
+const IS_DART_HTML = env.htmlEngine === "dart-html";
+
 function parseSearch(ctx) {
   console.info("[parseSearch] ===== search parsing started =====");
   console.debug("[parseSearch] context:", {
@@ -160,6 +163,18 @@ function buildResultHeaders(playUrl, referer, userAgent) {
   return headers;
 }
 
+// Flutter's DartHTMLBridgeSession returns script text through html(), while
+// SwiftSoup returns it through data(). Keep each platform on its native path.
+function readScriptContent(scriptEl) {
+  if (IS_FLUTTER && IS_DART_HTML) {
+    if (!scriptEl) return "";
+    const htmlText = scriptEl.html();
+    if (htmlText) return htmlText;
+    return scriptEl.data() || "";
+  }
+  return scriptEl.data();
+}
+
 function parseVideo(ctx) {
   console.info("[parseVideo] ===== direct video link parsing started =====");
   console.debug("[parseVideo] context:", {
@@ -213,7 +228,7 @@ function parseVideo(ctx) {
   console.debug("[parseVideo] player page script node count:", scriptEls.length);
   for (let si = 0; si < scriptEls.length; si++) {
     const scriptEl = scriptEls[si];
-    const code = scriptEl.data();
+    const code = readScriptContent(scriptEl);
     const m = code.match(/window\.__HHJX_BOOTSTRAP__\s*=\s*(\{[\s\S]*?\})\s*;/);
     if (m) {
       console.debug("[parseVideo] bootstrap matched in script #" + (si + 1) + ", raw length:", m[1].length);

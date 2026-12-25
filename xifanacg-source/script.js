@@ -3,6 +3,8 @@
 //       -> issue-web-playback (Edge Function 签发直链 mp4 / m3u8)
 // Logs can be viewed under Settings -> View Logs -> BgmSourceParser
 
+const IS_FLUTTER = env.runtime === "flutter";
+
 console.info("xifanacg source script loaded", { site: "https://next.xifanacg.com", version: "1.0.0" });
 
 var SITE_ORIGIN = "https://next.xifanacg.com";
@@ -207,7 +209,7 @@ function parseEpisodes(ctx) {
       }
       groups[groupIndex[groupName]].episodes.push({
         title: buildEpisodeTitle(ep),
-        playPageUrl: SITE_ORIGIN + "/anime/" + animeId + "/play/" + ep.id + "?source=" + sourceCode
+        playPageUrl: SITE_ORIGIN + "/anime/" + animeId + "/play/" + ep.id + "?source=" + (IS_FLUTTER ? codec.urlEncode(sourceCode) : sourceCode)
       });
     }
     if (!groups.length) continue;

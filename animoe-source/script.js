@@ -2,6 +2,9 @@
 // Search (image captcha + Cookie verification) -> detail page multi-line episode list -> play page player_aaaa direct link
 // Logs are output via console.log/debug/info/warn/error and can be viewed in Settings -> View Logs -> BgmSourceParser
 
+const IS_FLUTTER = env.runtime === "flutter";
+const IS_DART_HTML = env.htmlEngine === "dart-html";
+
 console.info("Animoe source script loaded", { version: "1.0.0", site: "https://animoe.org" });
 
 // Check whether the response is a captcha/blocked page
@@ -210,6 +213,18 @@ function extractPlayerData(code) {
   return null;
 }
 
+// Flutter's DartHTMLBridgeSession returns script text through html(), while
+// SwiftSoup returns it through data(). Keep each platform on its native path.
+function readScriptContent(scriptEl) {
+  if (IS_FLUTTER && IS_DART_HTML) {
+    if (!scriptEl) return "";
+    const htmlText = scriptEl.html();
+    if (htmlText) return htmlText;
+    return scriptEl.data() || "";
+  }
+  return scriptEl.data();
+}
+
 // Phase 3: play URL. The url field of the inline var player_aaaa on the play page is the direct m3u8 link (encrypt=0)
 function parseVideo(ctx) {
   console.info("parseVideo: start", {
@@ -226,7 +241,7 @@ function parseVideo(ctx) {
   const scripts = doc.select("script");
   console.debug("parseVideo: script tag count", scripts.length);
   for (const script of scripts) {
-    data = extractPlayerData(script.data());
+    data = extractPlayerData(readScriptContent(script));
     if (data) break;
   }
   if (!data) {

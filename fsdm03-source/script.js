@@ -2,6 +2,9 @@
 // Search -> detail (multi-line) -> play page -> fsysun encrypted player config -> AES-CBC mp4 URL
 // Logs can be viewed under Settings -> View Logs -> BgmSourceParser
 
+const IS_FLUTTER = env.runtime === "flutter";
+const IS_DART_HTML = env.htmlEngine === "dart-html";
+
 console.info("fsdm03 source script loaded", { site: "https://www.fsdm03.com", version: "1.0.0" });
 
 var SITE_ORIGIN = "https://www.fsdm03.com";
@@ -295,6 +298,18 @@ function extractPlayerData(code) {
   return null;
 }
 
+// Flutter's DartHTMLBridgeSession returns script text through html(), while
+// SwiftSoup returns it through data(). Keep each platform on its native path.
+function readScriptContent(scriptEl) {
+  if (IS_FLUTTER && IS_DART_HTML) {
+    if (!scriptEl) return "";
+    var htmlText = scriptEl.html();
+    if (htmlText) return htmlText;
+    return scriptEl.data() || "";
+  }
+  return scriptEl.data();
+}
+
 function decodePlayerConfig(playerHtml) {
   var charsetMatch = playerHtml.match(/<meta\s+charset=["']UTF-8["']\s+id=["']now_([^"']+)["']/i);
   var viewportMatch = playerHtml.match(/<meta\s+name=["']viewport["'][^>]*id=["']now_([^"']+)["']/i);
@@ -356,7 +371,7 @@ function parseVideo(ctx) {
   var doc = html.parse(ctx.html, ctx.url);
   var scripts = doc.select("script");
   for (var i = 0; i < scripts.length; i++) {
-    data = extractPlayerData(scripts[i].data());
+    data = extractPlayerData(readScriptContent(scripts[i]));
     if (data) break;
   }
   if (!data) data = extractPlayerData(ctx.html || "");

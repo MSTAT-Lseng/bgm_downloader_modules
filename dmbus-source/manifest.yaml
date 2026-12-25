@@ -1,7 +1,7 @@
 name: "动漫巴士"
 packageName: "m20.dmbus.cc"
-versionName: "1.0.0"
-versionCode: 100
+versionName: "1.0.1"
+versionCode: 101
 compatibleParserVersion: "^1.0.0"
 description: "最新好看的动漫免费在线观看"
 developer: "过气萌新"

@@ -17,6 +17,7 @@ const API_ORIGIN = "https://m3u8.girigirilove.com";
 const SITE_ORIGIN = "https://ani.girigirilove.com";
 const API_BASE = API_ORIGIN + "/api.php";
 const SEARCH_LIMIT = 24;
+const IS_FLUTTER = env.runtime === "flutter";
 
 function apiHeaders() {
   return {
@@ -173,7 +174,11 @@ function parseVideo(ctx) {
   console.info("[parseVideo] ===== direct link parsing started =====");
   const playPageUrl = ctx.playPageUrl || ctx.url || "";
   const query = url.parseQuery(playPageUrl);
-  const stream = query && query.stream ? codec.urlDecode(query.stream) : "";
+  // Flutter's url.parseQuery already percent-decodes values, so decoding again
+  // corrupts signed stream URLs. Preserve the original Swift decoding path.
+  const stream = query && query.stream
+    ? (IS_FLUTTER ? String(query.stream) : codec.urlDecode(query.stream))
+    : "";
 
   if (!stream || !/^https?:\/\/.+\.(m3u8|mp4)(\?|$)/i.test(stream)) {
     console.error("[parseVideo] no valid stream URL in playPageUrl:", playPageUrl);

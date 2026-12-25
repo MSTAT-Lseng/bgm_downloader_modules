@@ -1,7 +1,7 @@
 name: "稀饭动漫"
 packageName: "m20.xifanacg.com"
-versionName: "1.0.0"
-versionCode: 100
+versionName: "1.0.1"
+versionCode: 101
 compatibleParserVersion: "^1.0.0"
 description: "最佳体验，尽在稀饭动漫"
 developer: "过气萌新"

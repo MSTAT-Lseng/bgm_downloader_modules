@@ -6,6 +6,10 @@
 //              inline `var player_aaaa={...}` gives an encrypted token
 //              POST https://dm.sbdl.cc/api.php  { url: token }
 //              AES-128-CBC decrypt the returned ciphertext -> direct media URL
+
+const IS_FLUTTER = env.runtime === "flutter";
+const IS_DART_HTML = env.htmlEngine === "dart-html";
+
 const aes = require("./utils/aes");
 
 const DM_API = "https://dm.sbdl.cc/api.php";
@@ -161,6 +165,18 @@ function extractPlayerData(code) {
   return null;
 }
 
+// Flutter's DartHTMLBridgeSession returns script text through html(), while
+// SwiftSoup returns it through data(). Keep each platform on its native path.
+function readScriptContent(scriptEl) {
+  if (IS_FLUTTER && IS_DART_HTML) {
+    if (!scriptEl) return "";
+    const htmlText = scriptEl.html();
+    if (htmlText) return htmlText;
+    return scriptEl.data() || "";
+  }
+  return scriptEl.data();
+}
+
 function stripPkcs7(bytes) {
   if (!bytes.length) return bytes;
   const pad = bytes[bytes.length - 1];
@@ -203,7 +219,7 @@ function parseVideo(ctx) {
   const scripts = doc.select("script");
   let data = null;
   for (let i = 0; i < scripts.length; i++) {
-    data = extractPlayerData(scripts[i].data());
+    data = extractPlayerData(readScriptContent(scripts[i]));
     if (data) break;
   }
   if (!data) data = extractPlayerData(ctx.html || "");
