@@ -1,8 +1,8 @@
 packageName: "m20.xifanacg.com"
 versionName: "1.0.0"
 versionCode: 100
-downloadUrl: "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v1.0.0/xifanacg-source.zip"
+downloadUrl: "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v1.0.1/xifanacg-source.zip"
 compatibleParserVersion: "^1.0.0"
-sha256: "80958ff30e9b91823ee2e73d6f240c51a18596e53d98562ba287553aee79ac9f"
+sha256: "edfb1c72a5d126a9fb228c06c4723a31c0a83bb8ef61b845935425dd2f0824f0"
 changelog: |-
-  - 首个发布版本
+  - 针对flutter环境进行了适配
