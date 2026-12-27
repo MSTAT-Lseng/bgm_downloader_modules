@@ -12,6 +12,11 @@
 
 var SITE_ORIGIN = "https://m.bmddm.com";
 
+// Flutter/Android uses QuickJS + Dart `html`; iOS uses JavaScriptCore + SwiftSoup.
+// Both expose env.runtime/env.htmlEngine only on Flutter, so these are false on iOS.
+var IS_FLUTTER = env.runtime === "flutter";
+var IS_DART_HTML = env.htmlEngine === "dart-html";
+
 function cleanText(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
 }
@@ -198,16 +203,45 @@ function readCookie(name) {
   return value === undefined || value === null ? "" : String(value);
 }
 
+// Case-insensitive response header lookup. Flutter's dio lowercases header names
+// (e.g. "set-cookie"), while iOS URLSession often preserves the server casing
+// ("Set-Cookie"); `resp.header(name)` is the documented cross-platform API.
+function responseHeader(resp, name) {
+  if (!resp) return "";
+  if (typeof resp.header === "function") {
+    var viaMethod = resp.header(name);
+    if (viaMethod !== undefined && viaMethod !== null && viaMethod !== "") return viaMethod;
+  }
+  var headers = resp.headers;
+  if (!headers) return "";
+  for (var key in headers) {
+    if (!Object.prototype.hasOwnProperty.call(headers, key)) continue;
+    if (String(key).toLowerCase() === String(name).toLowerCase()) {
+      var value = headers[key];
+      // Flutter joins multi-value headers with ", " and iOS combines them too.
+      return value === undefined || value === null ? "" : value;
+    }
+  }
+  return "";
+}
+
+// Read a cookie value from one or more Set-Cookie header values. Both runtimes
+// may join multiple Set-Cookie lines with ", " (Flutter parses them before
+// joining for the cookie store, but headers are still a joined string).
 function getSetCookieValue(resp, name) {
-  if (!resp || !resp.headers) return "";
-  for (var key in resp.headers) {
-    if (!Object.prototype.hasOwnProperty.call(resp.headers, key)) continue;
-    if (String(key).toLowerCase() !== "set-cookie") continue;
-    var raw = resp.headers[key];
-    var list = Array.isArray(raw) ? raw : [raw];
-    for (var i = 0; i < list.length; i++) {
-      var m = String(list[i]).match(new RegExp("(?:^|;\\s*)" + name + "=([^;]*)"));
-      if (m) return m[1];
+  var header = responseHeader(resp, "set-cookie");
+  if (!header) return "";
+  var raw = Array.isArray(header) ? header.join(", ") : String(header);
+  // Cookies may be joined with ", " by dio (Flutter) / URLSession (iOS), or
+  // arrive as an array. Split only on commas followed by `name=`.
+  var list = raw.split(/,\s*(?=[A-Za-z0-9_.-]+=)/);
+  for (var i = 0; i < list.length; i++) {
+    var parts = String(list[i]).split(";");
+    for (var j = 0; j < parts.length; j++) {
+      var part = parts[j].replace(/^\s+/, "");
+      if (part.indexOf(name + "=") === 0) {
+        return part.slice(name.length + 1).trim();
+      }
     }
   }
   return "";
@@ -228,6 +262,14 @@ function saveCookie(name, value) {
 
 function refreshCookie(resp, name) {
   var v = getSetCookieValue(resp, name);
+  if (v) saveCookie(name, v);
+  return v || readCookie(name);
+}
+
+// Same as refreshCookie, but also accepts a plain `{ headers }` context view
+// (used for ctx.headers, which has no `.header()` method).
+function refreshCookieFromHeader(respView, name) {
+  var v = getSetCookieValue(respView, name);
   if (v) saveCookie(name, v);
   return v || readCookie(name);
 }
@@ -352,14 +394,12 @@ function parseVideo(ctx) {
   var userAgent = ctx.userAgent || "";
   var uaHeader = userAgent ? { "User-Agent": userAgent } : {};
 
-  // The play page itself already set t1/k1 into the shared cookie jar via ctx.html
-  // fetch; fall back to explicit values from cookies.
-  var t1 = refreshCookie({
-    headers: { "set-cookie": ctx.headers && ctx.headers["set-cookie"] ? ctx.headers["set-cookie"] : "" }
-  }, "t1");
-  var k1 = refreshCookie({
-    headers: { "set-cookie": ctx.headers && ctx.headers["set-cookie"] ? ctx.headers["set-cookie"] : "" }
-  }, "k1");
+  // The play page itself already set t1/k1 into the shared cookie jar via
+  // ctx.html fetch. Re-read them from ctx.headers case-insensitively (Flutter's
+  // dio lowercases all header names), falling back to the shared cookie jar.
+  var pageRespView = { headers: ctx.headers || {}, header: null };
+  var t1 = refreshCookieFromHeader(pageRespView, "t1");
+  var k1 = refreshCookieFromHeader(pageRespView, "k1");
 
   // /playinfo intermittently answers 403/404 depending on the edge node and
   // token timing; retry with freshly derived tokens (2 requests per attempt).
