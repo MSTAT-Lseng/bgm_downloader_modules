@@ -1,7 +1,7 @@
 name: "黑猫动漫"
 packageName: "m20.bmddm.com"
-versionName: "1.0.0"
-versionCode: 100
+versionName: "1.0.1"
+versionCode: 101
 compatibleParserVersion: "^1.0.0"
 description: "黑猫动漫－专注动漫的门户网站"
 developer: "过气萌新"
