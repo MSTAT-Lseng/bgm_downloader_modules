@@ -1,0 +1,54 @@
+name: "AGE动漫"
+packageName: "m20.agedm.io"
+versionName: "1.0.0"
+versionCode: 100
+compatibleParserVersion: "^1.0.1"
+description: "在线动漫观看"
+developer: "过气萌新"
+developerUrl: "https://mstat.top"
+homepageUrl: "https://www.agedm.io"
+icon: "icon.jpeg"
+script: "script.js"
+
+# The site switches mobile/tablet clients to m.agedm.io and its encrypted parser
+# rejects that deployment, so keep the desktop browser identity across all stages.
+userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+webView:
+  scripts:
+    - path: "webview/adblock.js"
+      injectionTime: "documentStart"
+      forMainFrameOnly: false
+    - path: "webview/beautify.js"
+      injectionTime: "documentEnd"
+      forMainFrameOnly: false
+
+features:
+  search:
+    supportsNativeSearch: true
+    requiresCookieVerification: false
+    function: "parseSearch"
+    messages:
+      empty: "没有找到相关番剧，请尝试更短的关键词。"
+      error: "搜索失败，站点可能限制了访问频率或暂时不可用，请稍后重试。"
+    request:
+      url: "https://www.agedm.io/search"
+      method: "GET"
+      keywordParam: "query"
+      encoding: "utf-8"
+      headers:
+        Referer: "https://www.agedm.io/"
+
+  episodes:
+    supportsNativeEpisodes: true
+    function: "parseEpisodes"
+    encoding: "utf-8"
+    headers:
+      Referer: "https://www.agedm.io/"
+
+  video:
+    supportsNativeVideo: true
+    function: "parseVideo"
+    encoding: "utf-8"
+    headers:
+      Referer: "https://www.agedm.io/"

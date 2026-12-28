@@ -1,0 +1,324 @@
+// AGE动漫 (agedm.io) source module for BgmSourceParser.
+// Search and episode pages are server-rendered. Non-VIP player pages embed a
+// plain m3u8 URL, while the VIP "西瓜" line resolves its URL through an
+// encrypted, time-limited WebView player. Only that line uses headless WebView.
+
+const IS_FLUTTER = env.runtime === "flutter";
+const IS_DART_HTML = env.htmlEngine === "dart-html";
+
+const SITE_ORIGIN = "https://www.agedm.io";
+const VIP_HOST_MARKER = "yyds.wuzhoupai.com";
+const STANDARD_HOST_MARKER = "m3u8.wuzhoupai.com";
+
+function cleanText(value) {
+  return String(value || "").replace(/\s+/g, " ").trim();
+}
+
+function resolveUrl(candidate, base) {
+  const value = String(candidate || "").trim();
+  if (!value) return "";
+  const resolved = url.resolve(value, base || SITE_ORIGIN + "/");
+  // The site returns absolute http:// detail/play links, which iOS ATS blocks.
+  return resolved.replace(
+    /^http:\/\/((?:[^/?#]+\.)*agedm\.io)(?=[/:?#]|$)/i,
+    "https://$1"
+  );
+}
+
+// Flutter's DartHTMLBridgeSession returns script text through html(), while
+// SwiftSoup returns it through data(). Keep each platform on its native path.
+function readScriptContent(scriptEl) {
+  if (!scriptEl) return "";
+  if (IS_FLUTTER && IS_DART_HTML) {
+    const htmlText = scriptEl.html();
+    if (htmlText) return htmlText;
+  }
+  return scriptEl.data() || "";
+}
+
+function isChallengePage(text) {
+  const s = String(text || "");
+  return s.indexOf("系统安全验证") !== -1 ||
+    s.indexOf("mac_verify") !== -1 ||
+    s.indexOf("cf-challenge") !== -1 ||
+    s.indexOf("Just a moment") !== -1;
+}
+
+function isBlocked(ctx) {
+  return ctx.status === 403 || ctx.status === 429 || isChallengePage(ctx.html);
+}
+
+function failSearchIfBlocked(ctx) {
+  if (ctx.status === 403 || ctx.status === 429 || isChallengePage(ctx.html)) {
+    console.warn("request blocked or challenged", { status: ctx.status, url: ctx.url });
+    bgm.failSearch("站点暂时限制了访问，请稍后重试。");
+  }
+}
+
+function throwIfBlocked(ctx) {
+  if (isBlocked(ctx)) {
+    console.warn("request blocked or challenged", { status: ctx.status, url: ctx.url });
+    throw new Error("站点暂时限制了访问，请稍后重试。");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Stage 1: search
+// ---------------------------------------------------------------------------
+function parseSearch(ctx) {
+  console.info("parseSearch: start", {
+    keyword: ctx.keyword,
+    url: ctx.url,
+    status: ctx.status,
+    htmlLength: ctx.html ? ctx.html.length : 0
+  });
+  if (isBlocked(ctx)) {
+    failSearchIfBlocked(ctx);
+  }
+  if (ctx.status && ctx.status !== 200) {
+    bgm.failSearch("搜索请求失败（HTTP " + ctx.status + "），请稍后重试。");
+  }
+  if (/请不要频繁操作|搜索时间间隔/.test((ctx.html || "").slice(0, 3000))) {
+    bgm.failSearch("搜索过于频繁，请稍等片刻重试。");
+  }
+
+  const doc = html.parse(ctx.html, ctx.url);
+  const cards = doc.select("#cata_video_list .cata_video_item, .cata_video_item");
+  const results = [];
+  const seen = {};
+
+  for (let i = 0; i < cards.length; i++) {
+    const card = cards[i];
+    const link = card.selectFirst(".card-title a[href*='/detail/'], a[href*='/detail/']") ||
+      card.selectFirst("a[href*='/play/']");
+    if (!link) continue;
+
+    const title = cleanText(
+      link.text() ||
+      link.attr("title") ||
+      (link.selectFirst("img[alt]") ? link.selectFirst("img[alt]").attr("alt") : "")
+    );
+    if (!title) continue;
+
+    const detailUrl = resolveUrl(link.attr("href"), ctx.url);
+    if (!detailUrl || seen[detailUrl]) continue;
+    seen[detailUrl] = true;
+    results.push({ title: title, detailUrl: detailUrl });
+  }
+
+  // Older layouts render simple detail links without the card wrapper.
+  if (!results.length) {
+    const all = doc.select("#search_results_wrapper a[href*='/detail/']");
+    for (let i = 0; i < all.length; i++) {
+      const href = all[i].attr("href");
+      const detailUrl = resolveUrl(href, ctx.url);
+      const title = cleanText(all[i].text() || all[i].attr("title"));
+      if (!detailUrl || !title || seen[detailUrl]) continue;
+      seen[detailUrl] = true;
+      results.push({ title: title, detailUrl: detailUrl });
+    }
+  }
+
+  console.info("parseSearch: done", { count: results.length });
+  return results;
+}
+
+// ---------------------------------------------------------------------------
+// Stage 2: playback lines and episodes
+// ---------------------------------------------------------------------------
+function parseEpisodes(ctx) {
+  console.info("parseEpisodes: start", {
+    detailUrl: ctx.detailUrl,
+    url: ctx.url,
+    status: ctx.status,
+    htmlLength: ctx.html ? ctx.html.length : 0
+  });
+  throwIfBlocked(ctx);
+
+  const doc = html.parse(ctx.html, ctx.url);
+  const lineTabs = doc.select(".video_detail_playlist_wrapper button[data-bs-target]");
+  const panes = doc.select(".video_detail_playlist_wrapper .tab-content .tab-pane");
+  const nameByPane = {};
+
+  for (let i = 0; i < lineTabs.length; i++) {
+    const target = (lineTabs[i].attr("data-bs-target") || "").replace(/^#/, "");
+    if (!target) continue;
+    const badge = lineTabs[i].selectFirst(".badge");
+    const rawName = cleanText(lineTabs[i].text()).replace(/^VIP\s*/i, "").replace(/\s*VIP$/i, "");
+    nameByPane[target] = (badge ? "VIP " : "") + rawName;
+  }
+
+  const lines = [];
+  const seenLines = {};
+  for (let i = 0; i < panes.length; i++) {
+    const pane = panes[i];
+    const paneId = pane.attr("id") || "";
+    const links = pane.select("a.video_detail_spisode_link[href*='/play/'], a[href*='/play/']");
+    const episodes = [];
+    for (let j = 0; j < links.length; j++) {
+      const href = links[j].attr("href");
+      const playPageUrl = resolveUrl(href, ctx.url);
+      const title = cleanText(links[j].text());
+      if (!playPageUrl || !title) continue;
+      episodes.push({ title: title, playPageUrl: playPageUrl });
+    }
+    if (!episodes.length) continue;
+
+    const fallbackName = "线路 " + (lines.length + 1);
+    const name = nameByPane[paneId] || fallbackName;
+    const dedupeKey = name + "|" + episodes[0].playPageUrl;
+    if (seenLines[dedupeKey]) continue;
+    seenLines[dedupeKey] = true;
+    lines.push({ name: name, episodes: episodes });
+  }
+
+  if (!lines.length) {
+    const all = doc.select("a.video_detail_spisode_link[href*='/play/']");
+    const flat = [];
+    for (let i = 0; i < all.length; i++) {
+      const playPageUrl = resolveUrl(all[i].attr("href"), ctx.url);
+      const title = cleanText(all[i].text());
+      if (!playPageUrl || !title) continue;
+      flat.push({ title: title, playPageUrl: playPageUrl });
+    }
+    console.info("parseEpisodes: done (flat fallback)", { count: flat.length });
+    return flat;
+  }
+
+  console.info("parseEpisodes: done", {
+    lineCount: lines.length,
+    total: lines.reduce(function (sum, line) { return sum + line.episodes.length; }, 0)
+  });
+  return { lines: lines };
+}
+
+// ---------------------------------------------------------------------------
+// Stage 3: playable stream
+// ---------------------------------------------------------------------------
+function extractIframeSource(ctx) {
+  const doc = html.parse(ctx.html, ctx.url);
+  const iframe = doc.selectFirst("#iframeForVideo[src]") ||
+    doc.selectFirst(".video_play_wrapper iframe[src]") ||
+    doc.selectFirst("iframe[src]");
+  if (!iframe) return "";
+  return resolveUrl(iframe.attr("src"), ctx.url);
+}
+
+function extractPlainVurl(playerHtml) {
+  const match = String(playerHtml || "").match(/var\s+Vurl\s*=\s*["']([^"']+)["']/i) ||
+    String(playerHtml || "").match(/\bVurl\s*=\s*["']([^"']+)["']/i);
+  if (!match) return "";
+  const value = match[1].trim();
+  if (!/^https?:\/\//i.test(value)) return "";
+  return value;
+}
+
+function isYydsHost(playerUrl) {
+  return String(playerUrl || "").toLowerCase().indexOf(VIP_HOST_MARKER) !== -1;
+}
+
+function isVipPlayPage(playPageUrl) {
+  return /\/play\/\d+\/1\/\d+(?:[/?#]|$)/i.test(String(playPageUrl || ""));
+}
+
+function isStandardPlayer(playerUrl) {
+  return String(playerUrl || "").toLowerCase().indexOf(STANDARD_HOST_MARKER) !== -1;
+}
+
+function looksEncryptedPlayer(playerHtml) {
+  return /khd_play_age_unzip|PlayConfig|data-bs-target=["']#playlist-source-xigua/i.test(String(playerHtml || ""));
+}
+
+function buildStreamHeaders(streamUrl, referer, userAgent) {
+  const headers = { "User-Agent": userAgent || "" };
+  if (referer) headers.Referer = referer;
+  return headers;
+}
+
+function parseVideo(ctx) {
+  console.info("parseVideo: start", {
+    playPageUrl: ctx.playPageUrl,
+    url: ctx.url,
+    status: ctx.status,
+    htmlLength: ctx.html ? ctx.html.length : 0
+  });
+  throwIfBlocked(ctx);
+
+  const iframeUrl = extractIframeSource(ctx);
+  if (!iframeUrl) {
+    console.error("parseVideo: player iframe not found", { url: ctx.url });
+    throw new Error("未找到播放器 iframe");
+  }
+  console.info("parseVideo: player iframe", { iframeUrl: iframeUrl });
+
+  // VIP "西瓜" line: the player page is an obfuscated, encrypted resolver that
+  // must execute in a real browser. Let the WebView render the normal player
+  // page and read the resolved URL from its iframe.
+  if (isYydsHost(iframeUrl) || isVipPlayPage(ctx.url)) {
+    const res = bgm.requestHeadlessWebView({
+      stage: "video",
+      contract: bgm.headless.contractFor("video"),
+      url: ctx.url,
+      args: {
+        playPageUrl: ctx.url,
+        iframeUrl: iframeUrl
+      },
+      timeout: 45,
+      scriptPath: "webview/vip-resolve.js"
+    });
+
+    if (!res.approved) {
+      throw new Error("VIP 线路需要授权无头浏览器，请允许后重试。");
+    }
+    // Approved calls terminate synchronously and never reach this point.
+    return "";
+  }
+
+  // Standard lines: fetch the player iframe page with the built-in HTTP client
+  // and read its unencrypted `var Vurl = "https://...m3u8"` configuration.
+  const playerResp = http.get(iframeUrl, {
+    headers: {
+      Referer: ctx.url,
+      "User-Agent": ctx.userAgent
+    },
+    encoding: "utf-8",
+    timeout: 20,
+    includeCookies: true,
+    saveCookies: true
+  });
+  if (!playerResp || !playerResp.body) {
+    throw new Error("播放器页面请求失败");
+  }
+  const streamUrl = extractPlainVurl(playerResp.body);
+  if (!streamUrl || !/^https?:\/\//i.test(streamUrl)) {
+    if (looksEncryptedPlayer(playerResp.body)) {
+      console.warn("parseVideo: encrypted player detected, switching to headless WebView");
+      const res = bgm.requestHeadlessWebView({
+        stage: "video",
+        contract: bgm.headless.contractFor("video"),
+        url: ctx.url,
+        args: { playPageUrl: ctx.url, iframeUrl: iframeUrl },
+        timeout: 45,
+        scriptPath: "webview/vip-resolve.js"
+      });
+      if (!res.approved) {
+        throw new Error("VIP 线路需要授权无头浏览器，请允许后重试。");
+      }
+      return "";
+    }
+    console.error("parseVideo: plain Vurl not found", {
+      iframeUrl: iframeUrl,
+      isStandardPlayer: isStandardPlayer(iframeUrl),
+      bodyLength: playerResp.body.length
+    });
+    throw new Error("未能在播放器页面中找到视频地址");
+  }
+
+  console.info("parseVideo: done", { url: streamUrl });
+  return {
+    url: streamUrl,
+    headers: buildStreamHeaders(streamUrl, ctx.url, ctx.userAgent)
+  };
+}
+
+module.exports = { parseSearch, parseEpisodes, parseVideo };
