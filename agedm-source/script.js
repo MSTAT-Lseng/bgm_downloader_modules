@@ -1,7 +1,8 @@
 // AGE动漫 (agedm.io) source module for BgmSourceParser.
 // Search and episode pages are server-rendered. Non-VIP player pages embed a
 // plain m3u8 URL, while the VIP "西瓜" line resolves its URL through an
-// encrypted, time-limited WebView player. Only that line uses headless WebView.
+// encrypted, time-limited WebView player. Only that line uses headless WebView,
+// which requires parser 1.0.1 or newer; parser 1.0.0 omits the VIP line.
 
 const IS_FLUTTER = env.runtime === "flutter";
 const IS_DART_HTML = env.htmlEngine === "dart-html";
@@ -9,6 +10,38 @@ const IS_DART_HTML = env.htmlEngine === "dart-html";
 const SITE_ORIGIN = "https://www.agedm.io";
 const VIP_HOST_MARKER = "yyds.wuzhoupai.com";
 const STANDARD_HOST_MARKER = "m3u8.wuzhoupai.com";
+const VIP_UNAVAILABLE_MESSAGE = "当前解析器不支持 VIP 线路解析，请升级应用或选择其他线路。";
+
+function parserVersionParts() {
+  const match = String(env.parserVersion || "").match(/^(\d+)\.(\d+)\.(\d+)/);
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : [];
+}
+
+function supportsHeadlessWebView() {
+  const parts = parserVersionParts();
+  if (!parts.length) return false;
+  return parts[0] > 1 || (parts[0] === 1 && (parts[1] > 0 || parts[2] > 0));
+}
+
+// Missing version metadata is treated as an unknown parser: reporting 1.0.1+
+// capabilities on an unknown runtime would call APIs it may not implement.
+const SUPPORTS_VIP_LINE = supportsHeadlessWebView();
+const SKIP_VIP_LINE = !SUPPORTS_VIP_LINE;
+
+function isVipLineName(name) {
+  return /^VIP\b|\bVIP$/i.test(String(name || "")) ||
+    String(name || "").indexOf("西瓜") !== -1;
+}
+
+function isVipEpisode(episode) {
+  return isVipPlayPage(episode && episode.playPageUrl);
+}
+
+function isVipPane(paneId, name, isBadgePane, episodes) {
+  return isBadgePane || isVipLineName(name) ||
+    String(paneId).indexOf("playlist-source-xigua") !== -1 ||
+    episodes.every(isVipEpisode);
+}
 
 function cleanText(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
@@ -139,6 +172,7 @@ function parseEpisodes(ctx) {
   const lineTabs = doc.select(".video_detail_playlist_wrapper button[data-bs-target]");
   const panes = doc.select(".video_detail_playlist_wrapper .tab-content .tab-pane");
   const nameByPane = {};
+  const badgePanes = {};
 
   for (let i = 0; i < lineTabs.length; i++) {
     const target = (lineTabs[i].attr("data-bs-target") || "").replace(/^#/, "");
@@ -146,6 +180,13 @@ function parseEpisodes(ctx) {
     const badge = lineTabs[i].selectFirst(".badge");
     const rawName = cleanText(lineTabs[i].text()).replace(/^VIP\s*/i, "").replace(/\s*VIP$/i, "");
     nameByPane[target] = (badge ? "VIP " : "") + rawName;
+    if (badge) badgePanes[target] = true;
+  }
+
+  if (SKIP_VIP_LINE) {
+    console.info("parseEpisodes: omitting VIP lines without headless WebView support", {
+      parserVersion: env.parserVersion || "unknown"
+    });
   }
 
   const lines = [];
@@ -166,6 +207,7 @@ function parseEpisodes(ctx) {
 
     const fallbackName = "线路 " + (lines.length + 1);
     const name = nameByPane[paneId] || fallbackName;
+    if (SKIP_VIP_LINE && isVipPane(paneId, name, badgePanes[paneId], episodes)) continue;
     const dedupeKey = name + "|" + episodes[0].playPageUrl;
     if (seenLines[dedupeKey]) continue;
     seenLines[dedupeKey] = true;
@@ -178,7 +220,7 @@ function parseEpisodes(ctx) {
     for (let i = 0; i < all.length; i++) {
       const playPageUrl = resolveUrl(all[i].attr("href"), ctx.url);
       const title = cleanText(all[i].text());
-      if (!playPageUrl || !title) continue;
+      if (!playPageUrl || !title || (SKIP_VIP_LINE && isVipPlayPage(playPageUrl))) continue;
       flat.push({ title: title, playPageUrl: playPageUrl });
     }
     console.info("parseEpisodes: done (flat fallback)", { count: flat.length });
@@ -221,6 +263,12 @@ function isVipPlayPage(playPageUrl) {
   return /\/play\/\d+\/1\/\d+(?:[/?#]|$)/i.test(String(playPageUrl || ""));
 }
 
+// A parser without headless WebView support may still reach parseVideo through
+// a saved play page. Keep the VIP line out of the native result there as well.
+function isVipVideoContext(ctx) {
+  return SKIP_VIP_LINE && (isVipPlayPage(ctx.url) || isVipPlayPage(ctx.playPageUrl));
+}
+
 function isStandardPlayer(playerUrl) {
   return String(playerUrl || "").toLowerCase().indexOf(STANDARD_HOST_MARKER) !== -1;
 }
@@ -235,6 +283,33 @@ function buildStreamHeaders(streamUrl, referer, userAgent) {
   return headers;
 }
 
+function resolveVipWithHeadlessWebView(ctx, iframeUrl) {
+  if (!SUPPORTS_VIP_LINE) {
+    console.info("parseVideo: headless WebView unavailable", {
+      parserVersion: env.parserVersion || "unknown"
+    });
+    throw new Error(VIP_UNAVAILABLE_MESSAGE);
+  }
+
+  const res = bgm.requestHeadlessWebView({
+    stage: "video",
+    contract: bgm.headless.contractFor("video"),
+    url: ctx.url,
+    args: {
+      playPageUrl: ctx.url,
+      iframeUrl: iframeUrl
+    },
+    timeout: 45,
+    scriptPath: "webview/vip-resolve.js"
+  });
+
+  if (!res.approved) {
+    throw new Error("VIP 线路需要授权无头浏览器，请允许后重试。");
+  }
+  // Approved calls terminate the original script synchronously.
+  return "";
+}
+
 function parseVideo(ctx) {
   console.info("parseVideo: start", {
     playPageUrl: ctx.playPageUrl,
@@ -243,6 +318,13 @@ function parseVideo(ctx) {
     htmlLength: ctx.html ? ctx.html.length : 0
   });
   throwIfBlocked(ctx);
+
+  if (isVipVideoContext(ctx)) {
+    console.info("parseVideo: skipping VIP line without headless WebView support", {
+      parserVersion: env.parserVersion || "unknown"
+    });
+    throw new Error(VIP_UNAVAILABLE_MESSAGE);
+  }
 
   const iframeUrl = extractIframeSource(ctx);
   if (!iframeUrl) {
@@ -255,23 +337,7 @@ function parseVideo(ctx) {
   // must execute in a real browser. Let the WebView render the normal player
   // page and read the resolved URL from its iframe.
   if (isYydsHost(iframeUrl) || isVipPlayPage(ctx.url)) {
-    const res = bgm.requestHeadlessWebView({
-      stage: "video",
-      contract: bgm.headless.contractFor("video"),
-      url: ctx.url,
-      args: {
-        playPageUrl: ctx.url,
-        iframeUrl: iframeUrl
-      },
-      timeout: 45,
-      scriptPath: "webview/vip-resolve.js"
-    });
-
-    if (!res.approved) {
-      throw new Error("VIP 线路需要授权无头浏览器，请允许后重试。");
-    }
-    // Approved calls terminate synchronously and never reach this point.
-    return "";
+    return resolveVipWithHeadlessWebView(ctx, iframeUrl);
   }
 
   // Standard lines: fetch the player iframe page with the built-in HTTP client
@@ -292,19 +358,7 @@ function parseVideo(ctx) {
   const streamUrl = extractPlainVurl(playerResp.body);
   if (!streamUrl || !/^https?:\/\//i.test(streamUrl)) {
     if (looksEncryptedPlayer(playerResp.body)) {
-      console.warn("parseVideo: encrypted player detected, switching to headless WebView");
-      const res = bgm.requestHeadlessWebView({
-        stage: "video",
-        contract: bgm.headless.contractFor("video"),
-        url: ctx.url,
-        args: { playPageUrl: ctx.url, iframeUrl: iframeUrl },
-        timeout: 45,
-        scriptPath: "webview/vip-resolve.js"
-      });
-      if (!res.approved) {
-        throw new Error("VIP 线路需要授权无头浏览器，请允许后重试。");
-      }
-      return "";
+      return resolveVipWithHeadlessWebView(ctx, iframeUrl);
     }
     console.error("parseVideo: plain Vurl not found", {
       iframeUrl: iframeUrl,

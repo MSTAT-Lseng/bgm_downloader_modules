@@ -2,7 +2,7 @@ name: "AGE动漫"
 packageName: "m20.agedm.io"
 versionName: "1.0.0"
 versionCode: 100
-compatibleParserVersion: "^1.0.1"
+compatibleParserVersion: "^1.0.0"
 description: "在线动漫观看"
 developer: "过气萌新"
 developerUrl: "https://mstat.top"
