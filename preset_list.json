@@ -69,6 +69,16 @@
             "description": "黑猫动漫－专注动漫的门户网站",
             "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/heimao-source/icon.png",
             "download": "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v${versionName}/heimao-source.zip"
+        },
+        {
+            "name": "AGE动漫",
+            "package": "m20.agedm.io",
+            "versionName": "1.0.0",
+            "versionCode": 100,
+            "compatible": "^1.0.0",
+            "description": "在线动漫观看",
+            "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/agedm-source/icon.jpeg",
+            "download": "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v${versionName}/agedm-source.zip"
         }
     ],
     "beta": [
