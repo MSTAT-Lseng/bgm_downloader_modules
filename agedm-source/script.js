@@ -11,6 +11,7 @@ const SITE_ORIGIN = "https://www.agedm.io";
 const VIP_HOST_MARKER = "yyds.wuzhoupai.com";
 const STANDARD_HOST_MARKER = "m3u8.wuzhoupai.com";
 const VIP_UNAVAILABLE_MESSAGE = "当前解析器不支持 VIP 线路解析，请升级应用或选择其他线路。";
+const FLUTTER_HEADLESS_UNAVAILABLE_MESSAGE = "VIP 线路暂时无法启动无头浏览器，请返回应用前台后重试，或选择其他线路。";
 
 function parserVersionParts() {
   const match = String(env.parserVersion || "").match(/^(\d+)\.(\d+)\.(\d+)/);
@@ -283,15 +284,14 @@ function buildStreamHeaders(streamUrl, referer, userAgent) {
   return headers;
 }
 
-function resolveVipWithHeadlessWebView(ctx, iframeUrl) {
-  if (!SUPPORTS_VIP_LINE) {
-    console.info("parseVideo: headless WebView unavailable", {
-      parserVersion: env.parserVersion || "unknown"
-    });
-    throw new Error(VIP_UNAVAILABLE_MESSAGE);
-  }
-
-  const res = bgm.requestHeadlessWebView({
+// iOS uses WKWebView, Flutter/Android uses flutter_inappwebview 6.1.5. The
+// requestHeadlessWebView API, authorization persistence rules, bgm.stage /
+// bgm.headless helpers and window.__bgmParser contract are identical, but the
+// underlying WebView differs (see SOURCE_MODULE_FLUTTER_DIFFERENCES.md §6).
+// Every workaround below is gated by IS_FLUTTER so the Swift/WKWebView path
+// keeps its original request options, args and messages untouched.
+function headlessOptions(ctx, iframeUrl) {
+  const options = {
     stage: "video",
     contract: bgm.headless.contractFor("video"),
     url: ctx.url,
@@ -301,9 +301,64 @@ function resolveVipWithHeadlessWebView(ctx, iframeUrl) {
     },
     timeout: 45,
     scriptPath: "webview/vip-resolve.js"
-  });
+  };
+  if (!IS_FLUTTER) return options;
+
+  options.args.runtime = "flutter";
+
+  // Pin the WebView identity on Android to the effective (desktop) module UA:
+  // a mobile identity makes the site switch to m.agedm.io, whose encrypted
+  // parser the VIP resolver cannot handle. Pass the same value via args to the
+  // resolved stream headers. iOS keeps inheriting its WKWebView/module UA.
+  options.userAgent = ctx.userAgent || env.userAgent;
+  options.args.userAgent = options.userAgent;
+
+  // Android forwards POST through WebView.postUrl(), which ignores custom HTTP
+  // headers, while GET keeps them. Pin the inherited video-stage request to a
+  // GET instead of relying on stage defaults; headers stay inherited (the
+  // per-option defaults still apply), so Referer / User-Agent are unchanged.
+  options.method = "GET";
+
+  // AT_DOCUMENT_END runs only in the main frame on Android (onPageFinished),
+  // whereas AT_DOCUMENT_START scripts are injected into every frame and the
+  // parser wrapper enforces forMainFrameOnly in JS. The VIP result lives in a
+  // cross-origin <iframe>, so ask for documentStart/all-frames injection and
+  // let webview/vip-resolve.js apply the isMainFrame guard itself.
+  options.injectionTime = "documentStart";
+  options.forMainFrameOnly = false;
+
+  // Flutter's default authorization presenter (GlassDialog via
+  // SourceHeadlessWebViewHost.navigatorKey) returns "unavailable" without
+  // persisting when no overlay context is mounted; "denied" is a real,
+  // persisted user decision. Log the distinction here and let the caller
+  // report it so the original JS can continue its documented fallback path.
+  options.onDenied = function (result) {
+    console.warn("parseVideo: headless WebView not approved", {
+      status: result && result.status,
+      runtime: env.runtime
+    });
+  };
+  return options;
+}
+
+function resolveVipWithHeadlessWebView(ctx, iframeUrl) {
+  if (!SUPPORTS_VIP_LINE) {
+    console.info("parseVideo: headless WebView unavailable", {
+      parserVersion: env.parserVersion || "unknown"
+    });
+    throw new Error(VIP_UNAVAILABLE_MESSAGE);
+  }
+
+  const res = bgm.requestHeadlessWebView(headlessOptions(ctx, iframeUrl));
 
   if (!res.approved) {
+    // "unavailable" means the Flutter GlassDialog could not be presented: no
+    // prompt was shown, so no authorization was persisted. Ask for a foreground
+    // retry instead of telling the user to change a decision they never made.
+    // iOS keeps the original wording.
+    if (IS_FLUTTER && res && res.status === "unavailable") {
+      throw new Error(FLUTTER_HEADLESS_UNAVAILABLE_MESSAGE);
+    }
     throw new Error("VIP 线路需要授权无头浏览器，请允许后重试。");
   }
   // Approved calls terminate the original script synchronously.
