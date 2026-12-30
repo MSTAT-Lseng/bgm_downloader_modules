@@ -83,10 +83,10 @@
         {
             "name": "青空次元",
             "package": "m20.sorani.net",
-            "versionName": "1.0.0",
-            "versionCode": 100,
+            "versionName": "1.0.1",
+            "versionCode": 101,
             "compatible": "^1.0.0",
-            "description": "高质量1080P在线追番平台，悠于青空之上~（首次播放需在网页中登录）",
+            "description": "悠于青空之上~",
             "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/sorani-source/icon.png",
             "download": "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v${versionName}/sorani-source.zip"
         }

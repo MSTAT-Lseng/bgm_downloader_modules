@@ -1,7 +1,7 @@
 name: "青空次元"
 packageName: "m20.sorani.net"
-versionName: "1.0.0"
-versionCode: 100
+versionName: "1.0.1"
+versionCode: 101
 compatibleParserVersion: "^1.0.0"
 description: "悠于青空之上~"
 developer: "过气萌新"
