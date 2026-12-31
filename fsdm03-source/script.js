@@ -5,7 +5,7 @@
 const IS_FLUTTER = env.runtime === "flutter";
 const IS_DART_HTML = env.htmlEngine === "dart-html";
 
-console.info("fsdm03 source script loaded", { site: "https://www.fsdm03.com", version: "1.0.0" });
+console.info("fsdm03 source script loaded", { site: "https://www.fsdm03.com", version: "1.0.2" });
 
 var SITE_ORIGIN = "https://www.fsdm03.com";
 var PLAYER_HOST = "https://ym.xn--yvs369f.icu/";
@@ -15,17 +15,64 @@ var SALT = "3G7Fh9Dp6R2QsE8w";
 // ---------------------------------------------------------------------------
 // Cookie verification
 // ---------------------------------------------------------------------------
-// Cookie validity is checked inline inside each parse function (per the source module guide):
-// a local cookies.get("_ok5_") check plus WAF guard-page detection is enough. There is no separate
-// checkFunction entry point — the webView-based verification stores cookies into the shared jar.
+// Access protection observed on the site:
+// 1. MacCMS graphic captcha on search -> bound to the HttpOnly `PHPSESSID` session cookie (24h).
+//    Direct connections normally only hit this layer and NEVER get a `_ok5_` cookie.
+// 2. Optional CDN "_guard" challenge -> only triggered for higher-risk IPs (e.g. some proxy exits)
+//    or unusual traffic. Rotates between slider (`slider_html`), click-in-order (`click_html`) and
+//    character captcha (`captcha_html`), setting `_ok5_` on success. When an IP is temporarily
+//    blacklisted for repeated unverified requests, it serves HTTP 456 / `js=p456` (no challenge).
+// Never require `_ok5_` or clear cookies unconditionally: doing so wipes a valid `PHPSESSID` session
+// on direct connections and traps the user in an endless verification loop.
 function isGuardPage(htmlText) {
   var h = htmlText || "";
   return h.indexOf("/_guard/html.js") !== -1 ||
+         h.indexOf("/_guard/slide.js") !== -1 ||
+         h.indexOf("/_guard/click.js") !== -1 ||
+         h.indexOf("/_guard/captcha.js") !== -1 ||
          h.indexOf("slider_html") !== -1 ||
-         h.indexOf("系统安全验证") !== -1 ||
-         h.indexOf("mac_verify") !== -1 ||
-         h.indexOf("input[name='verify']") !== -1 ||
+         h.indexOf("click_html") !== -1 ||
+         h.indexOf("captcha_html") !== -1 ||
          (h.length < 200 && h.indexOf("<script") !== -1 && h.indexOf("</script>") !== -1);
+}
+
+function isIpBlockedPage(ctx) {
+  var h = (ctx && ctx.html) || "";
+  return (ctx && ctx.status === 456) ||
+         h.indexOf("js=p456") !== -1 ||
+         (h.indexOf("Access Blocked") !== -1 && h.indexOf("/_guard/") !== -1);
+}
+
+function isMacVerifyPage(htmlText) {
+  var h = htmlText || "";
+  return h.indexOf("verify_check") !== -1 && (h.indexOf("type=search") !== -1 || h.indexOf("name='verify'") !== -1 || h.indexOf('name="verify"') !== -1) ||
+         h.indexOf("mac_verify_img") !== -1 ||
+         h.indexOf("verify_submit") !== -1;
+}
+
+function isRateLimitPage(htmlText) {
+  return /请不要频繁操作，搜索时间间隔/.test((htmlText || "").slice(0, 3000));
+}
+
+function checkSiteAccess(ctx, stage) {
+  var htmlText = ctx.html || "";
+  if (isIpBlockedPage(ctx)) {
+    var blockMsg = "当前网络 IP 被番薯动漫临时封禁。请暂停操作几分钟或切换网络后重试，期间请勿频繁刷新。";
+    console.warn("checkSiteAccess: CDN IP blacklist page (456 / p456) detected");
+    if (stage !== "search") throw new Error(blockMsg);
+    bgm.failSearch(blockMsg);
+  }
+  // CDN guard / WAF challenge: cookies did not pass CDN validation, safe to invalidate.
+  if (ctx.status === 403 || isGuardPage(htmlText)) {
+    console.warn("checkSiteAccess: CDN guard page or 403 detected", { status: ctx.status });
+    bgm.invalidateCookiesAndRequireVerification("番薯动漫安全验证已过期，请完成页面上的安全验证。");
+  }
+  // MacCMS graphic captcha: bound to PHPSESSID. Keep cookies and ask the user to verify in WebView;
+  // after entering the code and seeing search results, tap "完成验证".
+  if (isMacVerifyPage(htmlText)) {
+    console.warn("checkSiteAccess: MacCMS graphic captcha page detected (keeping PHPSESSID)");
+    bgm.requireCookieVerification("番薯动漫需要完成验证码，请依次完成页面上的安全验证和搜索验证码，看到搜索结果后点击完成验证。");
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -38,21 +85,17 @@ function parseSearch(ctx) {
     status: ctx.status,
     htmlLength: ctx.html ? ctx.html.length : 0
   });
-  if (!cookies.get("_ok5_") || ctx.status === 403 || isGuardPage(ctx.html)) {
-    console.warn("parseSearch: _ok5_ missing or WAF guard page detected, requesting WebView verification");
-    bgm.invalidateCookiesAndRequireVerification("番薯动漫验证已过期，请重新验证");
-  }
   // Rate limiting: The site returns an HTTP 200 response containing a page titled "System Notification – Please avoid frequent actions; a 3-second interval is required between searches..."
   // bgm.failSearch immediately halts the script and displays this notification directly to the user, without exposing the original exception stack trace.
   if (ctx.status === 429) {
     console.warn("parseSearch: 搜索请求被限流 (429)");
     bgm.failSearch("搜索被站点拦截，请稍候再试。");
   }
-  var pageHead = (ctx.html || "").slice(0, 2000);
-  if (/请不要频繁操作，搜索时间间隔/.test(pageHead)) {
+  if (isRateLimitPage(ctx.html)) {
     console.warn("parseSearch: 检测到搜索过于频繁提示页");
     bgm.failSearch("搜索过于频繁，请稍等 3 秒重试。");
   }
+  checkSiteAccess(ctx, "search");
   var doc = html.parse(ctx.html, ctx.url);
   var cards = doc.select("div.module-card-item");
   var results = [];
@@ -75,9 +118,7 @@ function parseSearch(ctx) {
 // ---------------------------------------------------------------------------
 function parseEpisodes(ctx) {
   console.info("parseEpisodes: start", { url: ctx.url, htmlLength: ctx.html ? ctx.html.length : 0 });
-  if (!cookies.get("_ok5_") || isGuardPage(ctx.html)) {
-    bgm.invalidateCookiesAndRequireVerification("番薯动漫验证已过期，请重新验证");
-  }
+  checkSiteAccess(ctx, "episodes");
   var doc = html.parse(ctx.html, ctx.url);
   var tabs = doc.select(".module-tab-items-box .module-tab-item");
   var tabNames = [];
@@ -364,9 +405,7 @@ function buildResultHeaders(playUrl, referer, userAgent) {
 
 function parseVideo(ctx) {
   console.info("parseVideo: start", { url: ctx.url, htmlLength: ctx.html ? ctx.html.length : 0 });
-  if (!cookies.get("_ok5_") || isGuardPage(ctx.html)) {
-    bgm.invalidateCookiesAndRequireVerification("番薯动漫验证已过期，请重新验证");
-  }
+  checkSiteAccess(ctx, "video");
   var data = null;
   var doc = html.parse(ctx.html, ctx.url);
   var scripts = doc.select("script");

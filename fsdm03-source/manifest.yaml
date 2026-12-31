@@ -1,7 +1,7 @@
 name: "番薯动漫"
 packageName: "m20.fsdm03.com"
-versionName: "1.0.1"
-versionCode: 101
+versionName: "1.0.2"
+versionCode: 102
 compatibleParserVersion: "^1.0.0"
 description: "您追番的最佳归属"
 developer: "过气萌新"
@@ -25,6 +25,9 @@ features:
   search:
     supportsNativeSearch: true
     requiresCookieVerification: true
+    messages:
+      cookieVerification: "番薯动漫需要验证码。"
+      cookieVerificationRetry: "验证尚未生效，请重新尝试。"
     function: "parseSearch"
     request:
       url: "https://www.fsdm03.com/vodsearch/-------------.html"
