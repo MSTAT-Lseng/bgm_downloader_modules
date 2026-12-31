@@ -3,6 +3,6 @@ versionName: "1.0.2"
 versionCode: 102
 downloadUrl: "https://github.com/MSTAT-Lseng/bgm_downloader_modules/releases/download/v1.0.2/fsdm03-source.zip"
 compatibleParserVersion: "^1.0.0"
-sha256: "b0a5449dce4e67b857d739d4938e40bd235228b35dd72b7801de99451bc663ad"
+sha256: "1727ab92a7b6e985808cdc552025658a7c7879d72dc5c6cbd2c1ddf9a8d42f82"
 changelog: |-
   - 更新 Cookie 验证逻辑
