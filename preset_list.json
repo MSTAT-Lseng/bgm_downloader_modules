@@ -13,8 +13,8 @@
         {
             "name": "番薯动漫",
             "package": "m20.fsdm03.com",
-            "versionName": "1.0.1",
-            "versionCode": 101,
+            "versionName": "1.0.2",
+            "versionCode": 102,
             "compatible": "^1.0.0",
             "description": "您追番的最佳归属",
             "icon": "https://raw.githubusercontent.com/MSTAT-Lseng/bgm_downloader_modules/master/fsdm03-source/icon.png",
